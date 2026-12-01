@@ -1,6 +1,9 @@
 // Expo Router API
 import { Navigator, Slot } from "./views/Navigator";
 
+// Re-exported for programmatic cache invalidation (e.g. after logout / account switch)
+export { clearStateCache } from "./getLinkingConfig";
+
 export {
   useRouter,
   useUnstableGlobalHref,

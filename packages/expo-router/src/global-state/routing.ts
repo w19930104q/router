@@ -28,6 +28,18 @@ export function replace(this: RouterStore, url: Href) {
 
 export function goBack(this: RouterStore) {
   assertIsReady(this);
+  const replaced = this.replacedRoutes.pop();
+  if (replaced) {
+    // A guard page (e.g. login) replaced a protected route. Restore the
+    // replaced route so the user returns to their original editing context,
+    // including any query params (e.g. draft form content).
+    this.linkTo(replaced.href, "REPLACE");
+    // linkTo's REPLACE branch pushes onto replacedRoutes; pop it so a
+    // subsequent goBack does not cycle back to the guard page but instead
+    // continues unwinding the replaced-route stack.
+    this.replacedRoutes.pop();
+    return;
+  }
   this.navigationRef?.current?.goBack();
 }
 
@@ -39,6 +51,10 @@ export function canGoBack(this: RouterStore): boolean {
   // the static configuration internally.
   if (!this.navigationRef.isReady()) {
     return false;
+  }
+  // If a guard page replaced a protected route, we can always restore it.
+  if (this.replacedRoutes.length > 0) {
+    return true;
   }
   return this.navigationRef?.current?.canGoBack() ?? false;
 }
@@ -118,6 +134,17 @@ export function linkTo(this: RouterStore, href: string, event?: string) {
 
   switch (event) {
     case "REPLACE":
+      // Save the current deepest route so it can be restored on goBack if
+      // this replace is being used as an auth guard (e.g. login page blocking
+      // a protected route). After a successful auth flow the guard should
+      // clear `replacedRoutes`.
+      this.replacedRoutes.push({
+        state: rootState,
+        href: this.linking.getPathFromState!(
+          rootState,
+          this.linking.config
+        ),
+      });
       return navigationRef.dispatch(getNavigateReplaceAction(state, rootState));
     default:
       return navigationRef.dispatch(getNavigatePushAction(state, rootState));

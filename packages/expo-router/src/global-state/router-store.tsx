@@ -9,7 +9,7 @@ import { UrlObject, getRouteInfoFromState } from "../LocationProvider";
 import { RouteNode } from "../Route";
 import { deepEqual, getPathDataFromState } from "../fork/getPathFromState";
 import { ResultState } from "../fork/getStateFromPath";
-import { ExpoLinkingOptions, getLinkingConfig } from "../getLinkingConfig";
+import { ExpoLinkingOptions, clearStateCache, getLinkingConfig } from "../getLinkingConfig";
 import { getRoutes } from "../getRoutes";
 import { RequireContext } from "../types";
 import { getQualifiedRouteComponent } from "../useScreens";
@@ -32,6 +32,9 @@ export class RouterStore {
   rootState: ResultState | undefined;
   nextState: ResultState | undefined;
   routeInfo?: UrlObject | undefined;
+
+  /** Stack of routes replaced by auth guards so they can be restored on failure (LIFO). */
+  replacedRoutes: { state: ResultState; href: string }[] = [];
 
   navigationRef!: NavigationContainerRefWithCurrent<ReactNavigation.RootParamList>;
   navigationRefSubscription!: () => void;
@@ -61,6 +64,11 @@ export class RouterStore {
     this.navigationRefSubscription?.();
     this.rootStateSubscribers.clear();
     this.storeSubscribers.clear();
+    this.replacedRoutes = [];
+
+    // Clear memoized path-to-state cache to prevent stale state from leaking
+    // between sessions (e.g. after logout or account switch).
+    clearStateCache();
 
     this.routeNode = getRoutes(context);
 

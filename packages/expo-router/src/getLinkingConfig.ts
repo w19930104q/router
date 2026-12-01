@@ -67,3 +67,8 @@ function getStateFromPathMemoized(
   stateCache.set(path, result);
   return result;
 }
+
+/** Clear the memoized state cache. Call after navigation reset (e.g. logout / account switch). */
+export function clearStateCache() {
+  stateCache.clear();
+}
