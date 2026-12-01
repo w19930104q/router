@@ -51,6 +51,11 @@ export default function useLinking(
     getActionFromState = getActionFromStateDefault,
   }: Options
 ) {
+  // Track the initial URL consumed by getInitialState so that the
+  // subscribe listener does not re-apply it and create a duplicate
+  // screen in the back stack.
+  const initialUrlRef = React.useRef<string | null | undefined>(null);
+
   //   const independent = useNavigationIndependentTree();
 
   React.useEffect(
@@ -145,12 +150,14 @@ export default function useLinking(
 
     if (url != null && typeof url !== "string") {
       return url.then((url) => {
+        initialUrlRef.current = url;
         const state = getStateFromURL(url);
 
         return state;
       });
     }
 
+    initialUrlRef.current = url;
     const state = getStateFromURL(url);
     // }
 
@@ -172,6 +179,13 @@ export default function useLinking(
       //   if (!enabled) {
       //     return;
       //   }
+
+      // When the initial URL was already applied via getInitialState /
+      // initialState, skip so we don't push a duplicate screen.
+      if (url === initialUrlRef.current) {
+        initialUrlRef.current = undefined;
+        return;
+      }
 
       const navigation = ref.current;
       const state = navigation ? getStateFromURL(url) : undefined;
