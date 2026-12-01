@@ -12,6 +12,7 @@ import React from "react";
 import ReactDOMServer from "react-dom/server";
 import { AppRegistry } from "react-native-web";
 
+import { stateCache } from "../getLinkingConfig";
 import { getRootComponent } from "./getRootComponent";
 
 AppRegistry.registerComponent("App", () => App);
@@ -25,6 +26,12 @@ function resetReactNavigationContexts() {
   const contexts = "__react_navigation__elements_contexts";
   // @ts-expect-error: global
   global[contexts] = new Map<string, React.Context<any>>();
+}
+
+function resetStaticRenderState() {
+  // Clear the state cache to prevent cross-contamination between static renders.
+  // Each static render has its own linking config and should not share cached state.
+  stateCache.clear();
 }
 
 export function getStaticContent(location: URL): string {
@@ -44,6 +51,10 @@ export function getStaticContent(location: URL): string {
   // This MUST be run before `ReactDOMServer.renderToString` to prevent
   // "Warning: Detected multiple renderers concurrently rendering the same context provider. This is currently unsupported."
   resetReactNavigationContexts();
+
+  // Clear the global state cache to ensure each static render starts fresh.
+  // Without this, sequential getStaticContent calls can return stale navigation states.
+  resetStaticRenderState();
 
   const html = ReactDOMServer.renderToString(
     <Head.Provider context={headContext}>

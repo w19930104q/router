@@ -77,6 +77,25 @@ async function loadStaticParamsRecursive(
     return parsedRouteName;
   };
 
+  const resolveAllDynamicSegments = (
+    input: string,
+    params: Record<string, string | string[]>
+  ) => {
+    let resolved = input;
+    for (const [key, value] of Object.entries(params)) {
+      const formattedValue = Array.isArray(value) ? value.join("/") : String(value);
+      resolved = resolved.replace(
+        new RegExp(`\\[\\.\\.\\.${escapeRegExp(key)}\\]`, "g"),
+        formattedValue
+      );
+      resolved = resolved.replace(
+        new RegExp(`\\[${escapeRegExp(key)}\\]`, "g"),
+        formattedValue
+      );
+    }
+    return resolved;
+  };
+
   const generatedRoutes = await Promise.all(
     staticParams.map(async (params) => {
       const nextParams = {
@@ -86,9 +105,9 @@ async function loadStaticParamsRecursive(
 
       const dynamicChildren = await traverseForNode(nextParams);
       const parsedRoute = createParsedRouteName(route.route, params);
-      const generatedContextKey = createParsedRouteName(
+      const generatedContextKey = resolveAllDynamicSegments(
         route.contextKey,
-        params
+        nextParams
       );
 
       return {
@@ -104,6 +123,10 @@ async function loadStaticParamsRecursive(
   );
 
   return [route, ...generatedRoutes];
+}
+
+function escapeRegExp(string: string) {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** lodash.uniqBy */

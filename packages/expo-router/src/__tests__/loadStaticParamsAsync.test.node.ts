@@ -202,13 +202,13 @@ describe(loadStaticParamsAsync, () => {
             },
             {
               children: [],
-              contextKey: "./[color]/square.tsx",
+              contextKey: "./red/square.tsx",
               dynamic: null,
               route: "square",
             },
             {
               children: [],
-              contextKey: "./[color]/triangle.tsx",
+              contextKey: "./red/triangle.tsx",
               dynamic: null,
               route: "triangle",
             },
@@ -228,13 +228,13 @@ describe(loadStaticParamsAsync, () => {
             },
             {
               children: [],
-              contextKey: "./[color]/square.tsx",
+              contextKey: "./blue/square.tsx",
               dynamic: null,
               route: "square",
             },
             {
               children: [],
-              contextKey: "./[color]/triangle.tsx",
+              contextKey: "./blue/triangle.tsx",
               dynamic: null,
               route: "triangle",
             },
