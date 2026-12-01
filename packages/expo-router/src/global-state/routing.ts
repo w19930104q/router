@@ -66,7 +66,8 @@ export function linkTo(this: RouterStore, href: string, event?: string) {
     );
   }
 
-  if (!this.linking) {
+  const linking = this.linking;
+  if (!linking) {
     throw new Error("Attempted to link to route when no routes are present");
   }
 
@@ -75,18 +76,20 @@ export function linkTo(this: RouterStore, href: string, event?: string) {
     return;
   }
 
+  // Capture the current route snapshot for consistent relative-path resolution
   const rootState = navigationRef.getRootState();
+  const routeInfo = this.routeInfo;
 
   if (href.startsWith(".")) {
     // Resolve base path by merging the current segments with the params
     let base =
-      this.routeInfo?.segments
+      routeInfo?.segments
         ?.map((segment) => {
           if (!segment.startsWith("[")) return segment;
 
           if (segment.startsWith("[...")) {
             segment = segment.slice(4, -1);
-            const params = this.routeInfo?.params?.[segment];
+            const params = routeInfo?.params?.[segment];
             if (Array.isArray(params)) {
               return params.join("/");
             } else {
@@ -94,20 +97,20 @@ export function linkTo(this: RouterStore, href: string, event?: string) {
             }
           } else {
             segment = segment.slice(1, -1);
-            return this.routeInfo?.params?.[segment];
+            return routeInfo?.params?.[segment];
           }
         })
         .filter(Boolean)
         .join("/") ?? "/";
 
-    if (!this.routeInfo?.isIndex) {
+    if (!routeInfo?.isIndex) {
       base += "/..";
     }
 
     href = resolve(base, href);
   }
 
-  const state = this.linking.getStateFromPath!(href, this.linking.config);
+  const state = linking.getStateFromPath!(href, linking.config);
 
   if (!state || state.routes.length === 0) {
     console.error(

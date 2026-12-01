@@ -9,7 +9,7 @@ import { UrlObject, getRouteInfoFromState } from "../LocationProvider";
 import { RouteNode } from "../Route";
 import { deepEqual, getPathDataFromState } from "../fork/getPathFromState";
 import { ResultState } from "../fork/getStateFromPath";
-import { ExpoLinkingOptions, getLinkingConfig } from "../getLinkingConfig";
+import { ExpoLinkingOptions, clearStateCache, getLinkingConfig } from "../getLinkingConfig";
 import { getRoutes } from "../getRoutes";
 import { RequireContext } from "../types";
 import { getQualifiedRouteComponent } from "../useScreens";
@@ -61,6 +61,7 @@ export class RouterStore {
     this.navigationRefSubscription?.();
     this.rootStateSubscribers.clear();
     this.storeSubscribers.clear();
+    clearStateCache();
 
     this.routeNode = getRoutes(context);
 
@@ -75,10 +76,14 @@ export class RouterStore {
 
     this.navigationRef = navigationRef;
 
+    const isReinitialization = navigationRef.isReady();
+
     if (this.routeNode) {
       this.linking = getLinkingConfig(this.routeNode!);
 
-      if (initialLocation) {
+      // Only process initialLocation on cold start, not during HMR re-initialization.
+      // During HMR the navigation ref already has state that must be preserved.
+      if (initialLocation && !isReinitialization) {
         this.linking.getInitialURL = () => initialLocation.toString();
         this.initialState = this.linking.getStateFromPath?.(
           initialLocation.pathname + initialLocation.search,
@@ -87,9 +92,15 @@ export class RouterStore {
       }
     }
 
-    // There is no routeNode, so we will be showing the onboarding screen
-    // In the meantime, just mock the routeInfo
-    if (this.initialState) {
+    // Restore rootState from the navigation ref when re-initializing (HMR),
+    // so running pages are not reordered by the new route table.
+    if (isReinitialization) {
+      const currentState = navigationRef.getRootState() as ResultState | undefined;
+      if (currentState) {
+        this.rootState = currentState;
+        this.routeInfo = this.getRouteInfo(currentState);
+      }
+    } else if (this.initialState) {
       this.rootState = this.initialState;
       this.routeInfo = this.getRouteInfo(this.initialState);
     } else {

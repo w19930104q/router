@@ -277,6 +277,17 @@ function sortConfigs(a: RouteConfig, b: RouteConfig): number {
     return 1;
   }
 
+  // Safety: ensure wildcard (catch-all) routes always sort after non-wildcard routes,
+  // even when other heuristics might not detect the priority difference.
+  const aHasWildcard = a.pattern.includes('*');
+  const bHasWildcard = b.pattern.includes('*');
+  if (aHasWildcard && !bHasWildcard) {
+    return 1;
+  }
+  if (!aHasWildcard && bHasWildcard) {
+    return -1;
+  }
+
   return bParts.length - aParts.length;
 }
 

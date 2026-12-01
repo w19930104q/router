@@ -54,6 +54,11 @@ export function getLinkingConfig(routes: RouteNode): ExpoLinkingOptions {
 
 export const stateCache = new Map<string, any>();
 
+/** Clear the memoized state cache. Must be called when routes change (e.g. HMR). */
+export function clearStateCache() {
+  stateCache.clear();
+}
+
 /** We can reduce work by memoizing the state by the pathname. This only works because the options (linking config) theoretically never change.  */
 function getStateFromPathMemoized(
   path: string,
