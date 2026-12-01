@@ -8,6 +8,7 @@ import {
   NavigationContainerRef,
   ParamListBase,
 } from "@react-navigation/core";
+import type { NavigationState } from "@react-navigation/routers";
 import type { LinkingOptions } from "@react-navigation/native";
 import * as React from "react";
 import { Linking, Platform } from "react-native";
@@ -167,6 +168,56 @@ export default function useLinking(
     return thenable as PromiseLike<ResultState | undefined>;
   }, [getStateFromURL]);
 
+  /**
+   * Merge a deep-link state into the current root state, preserving
+   * inactive tab stacks so that each tab retains its own filter params
+   * and back history.
+   */
+  const preserveInactiveTabState = React.useCallback(
+    (incoming: ResultState, current: NavigationState): ResultState => {
+      if (
+        current.type !== "tab" ||
+        !current.routes ||
+        !incoming.routes
+      ) {
+        return incoming;
+      }
+
+      const mergedRoutes = current.routes.map((currentRoute) => {
+        const incomingRoute = incoming.routes.find(
+          (r) => r.name === currentRoute.name
+        );
+
+        if (!incomingRoute) {
+          return currentRoute;
+        }
+
+        if (
+          incomingRoute.state &&
+          currentRoute.state &&
+          (currentRoute.state as NavigationState).type === "tab"
+        ) {
+          return {
+            ...incomingRoute,
+            state: preserveInactiveTabState(
+              incomingRoute.state as ResultState,
+              currentRoute.state as NavigationState
+            ),
+          };
+        }
+
+        return incomingRoute;
+      });
+
+      return {
+        ...incoming,
+        routes: mergedRoutes,
+        index: incoming.index ?? current.index,
+      };
+    },
+    []
+  );
+
   React.useEffect(() => {
     const listener = (url: string) => {
       //   if (!enabled) {
@@ -188,7 +239,13 @@ export default function useLinking(
           return;
         }
 
-        const action = getActionFromStateRef.current(state, configRef.current);
+        // Merge the parsed state with the current state to preserve
+        // inactive tab stacks and their filter params / back history.
+        const mergedState = preserveInactiveTabState(state, rootState);
+        const action = getActionFromStateDefault(
+          mergedState,
+          configRef.current
+        );
 
         if (action !== undefined) {
           try {
@@ -205,7 +262,7 @@ export default function useLinking(
             );
           }
         } else {
-          navigation.resetRoot(state);
+          navigation.resetRoot(mergedState);
         }
       }
     };
@@ -216,6 +273,7 @@ export default function useLinking(
     getStateFromURL,
     ref,
     subscribe,
+    preserveInactiveTabState,
   ]);
 
   return {
